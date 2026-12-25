@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>조에트로프 박물관 — 브라우저에서 돌리는 빅토리아풍 3D 조에트로프 & 12프레임 루프 만들기</title>
+<meta name="description" content="1800년대 애니메이션 장난감 조에트로프를 3D로 재현한 무료 웹앱. 드럼을 손으로 튕겨 돌리고 슬릿 사이로 움직이는 그림을 보세요. 12프레임을 직접 그리고, Gemini에게 루프를 설계시키고, GIF와 A4 종이 조에트로프 도안으로 내보낼 수 있습니다.">
+<meta name="keywords" content="조에트로프, zoetrope, 12프레임 애니메이션, 루프 애니메이션, 종이 조에트로프 도안, GIF 만들기, Three.js, Google AI Studio, Gemini API">
+<link rel="canonical" href="https://djai32521.github.io/Zoetrope_Museum/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="조에트로프 박물관 — 3D 조에트로프와 12프레임 작업실">
+<meta property="og:description" content="드럼을 튕겨 돌리고, 12장을 그려 넣고, GIF와 종이 도안으로 가져가세요.">
+<meta property="og:url" content="https://djai32521.github.io/Zoetrope_Museum/">
+<meta property="og:image" content="https://djai32521.github.io/Zoetrope_Museum/og.png">
+<meta name="theme-color" content="#14211d">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎠</text></svg>">
+<link rel="stylesheet" href="styles.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebApplication","name":"조에트로프 박물관 (Zoetrope Museum)","url":"https://djai32521.github.io/Zoetrope_Museum/","applicationCategory":"MultimediaApplication","operatingSystem":"Web","inLanguage":["ko","en"],"offers":{"@type":"Offer","price":"0","priceCurrency":"KRW"},"description":"3D 조에트로프 감상, 12프레임 루프 제작, GIF·종이 도안 내보내기, Gemini 루프 설계"}
+</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><b data-i="appName"></b><small data-i="tagline"></small></div>
+  <div class="tools"><button id="muteBtn" aria-label="sound">🔇</button><button id="langBtn">EN</button><button id="keyBtn" data-i="apiKey"></button></div>
+</header>
+<main class="layout">
+  <section class="stage">
+    <div id="view" class="view"></div>
+    <div class="overTop">
+      <div class="seg" id="viewSeg"><button data-v="slit" class="on" data-i="vSlit"></button><button data-v="top" data-i="vTop"></button><button data-v="hall" data-i="vHall"></button></div>
+      <div class="meter"><b id="rpmNow">0</b><small>rpm</small><b id="fpsNow">0</b><small data-i="fps"></small></div>
+    </div>
+    <p class="why" id="why"></p>
+    <div class="deck">
+      <button id="pushBtn" class="pri" data-i="push"></button><button id="revBtn" data-i="reverse"></button><button id="stopBtn" data-i="stop"></button>
+      <label class="sl grow"><span data-i="speed"></span><input type="range" id="rpm" min="-110" max="110" value="50"></label>
+      <label class="sl"><span data-i="slit"></span><input type="range" id="slitW" min="20" max="140" value="50"></label>
+      <label class="ck"><input type="checkbox" id="strobe"><span data-i="strobe"></span></label>
+      <label class="ck"><input type="checkbox" id="anam" checked><span data-i="anam"></span></label>
+    </div>
+  </section>
+  <aside class="side">
+    <nav class="tabs" id="tabs"><button data-t="show" class="on" data-i="tShow"></button><button data-t="edit" data-i="tEdit"></button><button data-t="ai" data-i="tAi"></button><button data-t="out" data-i="tOut"></button></nav>
+    <div class="pane" data-p="show">
+      <div id="exList" class="exs"></div>
+      <article class="placard"><h2 id="plT"></h2><p id="plB"></p></article>
+      <details><summary data-i="histT"></summary><p data-i="histB"></p></details>
+    </div>
+    <div class="pane" data-p="edit" hidden>
+      <div class="ed"><canvas id="pad" width="320" height="320"></canvas>
+        <div class="edt">
+          <div class="seg" id="toolSeg"><button data-tool="brush" class="on" data-i="brush"></button><button data-tool="erase" data-i="erase"></button></div>
+          <div id="colors" class="colors"></div>
+          <label class="sl"><span data-i="size"></span><input type="range" id="bsize" min="2" max="44" value="8"></label>
+          <label class="ck"><input type="checkbox" id="onion" checked><span data-i="onion"></span></label>
+          <button id="undoBtn" data-i="undo"></button><button id="copyBtn" data-i="copyPrev"></button><button id="clearBtn" data-i="clear"></button>
+        </div></div>
+      <div id="thumbs" class="thumbs"></div>
+      <div class="gauge"><span data-i="jump"></span><div id="bars"></div><small id="jumpTxt"></small></div>
+      <div class="row"><button id="blankBtn" data-i="blank"></button><label class="paperc"><span data-i="paper"></span><input type="color" id="paperIn" value="#f2e2bd"></label></div>
+      <div class="photo"><b data-i="photoT"></b><p data-i="photoB"></p>
+        <div class="row"><select id="photoMove"></select><label class="btn"><span data-i="photoBtn"></span><input type="file" id="photoIn" accept="image/*" hidden></label></div></div>
+    </div>
+    <div class="pane" data-p="ai" hidden>
+      <h2 data-i="aiT"></h2><p class="mut" data-i="aiB"></p>
+      <textarea id="aiIn" rows="2" data-ph="aiPh"></textarea><div id="aiChips" class="chips"></div>
+      <div class="row"><button id="aiBtn" class="pri" data-i="aiBtn"></button><button id="imgBtn" data-i="imgBtn"></button></div>
+      <p id="aiStat" class="stat" aria-live="polite"></p>
+      <hr><h2 data-i="critT"></h2><p class="mut" data-i="critB"></p><button id="critBtn" data-i="critBtn"></button>
+      <div id="crit" class="crit" hidden></div>
+    </div>
+    <div class="pane" data-p="out" hidden>
+      <div class="out"><canvas id="prev" width="320" height="320"></canvas><div><button id="gifBtn" class="pri" data-i="gif"></button><button id="stripBtn" data-i="strip"></button><button id="snapBtn" data-i="snap"></button></div></div>
+      <h2 data-i="paperT"></h2><p class="mut" data-i="paperB"></p>
+      <canvas id="sheetPrev" width="702" height="496"></canvas>
+      <button id="sheetBtn" class="pri" data-i="sheet"></button>
+    </div>
+  </aside>
+</main>
+<aside id="ad-slot" hidden></aside>
+<footer><span data-i="foot"></span><a href="https://github.com/djai32521/Zoetrope_Museum" target="_blank" rel="noopener">GitHub</a></footer>
+<dialog id="keyDlg"><form method="dialog">
+  <h2 data-i="keyT"></h2><p class="mut" data-i="keyB"></p>
+  <label>API Key<input id="keyIn" type="password" placeholder="AIza..." autocomplete="off"></label>
+  <label><span data-i="model"></span><select id="modelSel"><option value="gemini-4-neon" data-i="mNeon"></option><option value="gemini-4-carbon" data-i="mCarbon"></option><option value="gemini-helium" data-i="mHelium"></option><option value="custom" data-i="mCustom"></option></select></label>
+  <input id="modelCustom" placeholder="model id" hidden>
+  <div class="row end"><button value="cancel" data-i="cancel"></button><button id="keySave" value="ok" class="pri" data-i="save"></button></div>
+</form></dialog>
+<div id="toast" class="toast" role="status"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
